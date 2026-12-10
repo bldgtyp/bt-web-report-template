@@ -84,6 +84,7 @@ export function phiusCompliance(
   data: PhiusComplianceInputs,
   variantId: string,
   cfm50Limit: number | null = DEFAULT_CFM50_LIMIT,
+  limitVariantId: string = variantId,
 ): PhiusCompliance {
   const failures: string[] = [];
   let hasAnyResult = false;
@@ -91,13 +92,13 @@ export function phiusCompliance(
   for (const [metric, label] of SPACE_CONDITIONING_METRICS) {
     const result = certificationValue(data.certification, variantId, metric, "result");
     if (result !== null) hasAnyResult = true;
-    const limit = certificationValue(data.certification, variantId, metric, "limit");
+    const limit = certificationValue(data.certification, limitVariantId, metric, "limit");
     if (!meets(result, limit === null || limit <= 0 ? null : limit)) failures.push(label);
   }
 
   const netSource = energyValue(data.energy, variantId, "total");
   if (netSource !== null) hasAnyResult = true;
-  const sourceLimit = energyValue(data.energy, variantId, "limit");
+  const sourceLimit = energyValue(data.energy, limitVariantId, "limit");
   if (sourceLimit !== null && sourceLimit > 0) {
     if (!meets(netSource, sourceLimit)) failures.push("source energy");
   } else if (sourceLimit === 0) {

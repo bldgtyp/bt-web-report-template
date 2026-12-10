@@ -42,9 +42,22 @@ describe("standardDisplay", () => {
 });
 
 describe("isPhiusPrescriptive", () => {
-  it("identifies Phius prescriptive pathways only", () => {
+  it("identifies Phius prescriptive pathways and target_standard fallback", () => {
     expect(isPhiusPrescriptive({ certification_pathways: { recommended: "phius-core-prescriptive-2024" } })).toBe(true);
     expect(isPhiusPrescriptive({ certification_pathways: { recommended: "phius-core-2024" } })).toBe(false);
+    expect(
+      isPhiusPrescriptive({
+        target_standard: "Phius CORE Prescriptive 2024",
+        certification_pathways: { recommended: "phius-core-2024" },
+      }),
+    ).toBe(false);
+    expect(
+      isPhiusPrescriptive({
+        target_standard: "Phius CORE Prescriptive 2024",
+        certification_pathways: { recommended: null },
+      }),
+    ).toBe(true);
+    expect(isPhiusPrescriptive({ target_standard: "PHI Prescriptive" })).toBe(false);
     expect(isPhiusPrescriptive({ certification_pathways: { recommended: "phi-classic" } })).toBe(false);
     expect(isPhiusPrescriptive(undefined)).toBe(false);
   });

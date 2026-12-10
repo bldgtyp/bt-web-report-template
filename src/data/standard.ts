@@ -23,7 +23,9 @@ export function reportStandard(project: StandardInputs | null | undefined): Repo
 
 export function isPhiusPrescriptive(project: StandardInputs | null | undefined): boolean {
   const recommended = project?.certification_pathways?.recommended ?? "";
-  return /^phius-.*-prescriptive\b/.test(recommended);
+  if (recommended) return /^phius-.*-prescriptive\b/i.test(recommended);
+  const target = project?.target_standard ?? "";
+  return /\bphius\b/i.test(target) && /\bprescriptive\b/i.test(target);
 }
 
 /** 1 kWh/m² = 0.316998 kBtu/ft² (3.412142 kBtu/kWh ÷ 10.76391 ft²/m²). */

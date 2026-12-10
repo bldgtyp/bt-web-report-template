@@ -3,6 +3,7 @@ import DataState from "./DataState.astro";
 import { MISSING_VALUE, cellNumber, cellText, formatCell, formatValue } from "../data/rows";
 import { isPhiusPrescriptive, standardDisplay } from "../data/standard";
 import { parsePhiusCfm50Limit, phiusCompliance, phiusComplianceLabel } from "../data/phius-compliance";
+import { recommendedVariant } from "../data/variants";
 
 import type { TemplateReportData } from "../data/report";
 
@@ -94,12 +95,13 @@ const metrics: SummaryMetric[] = [
 ];
 const COMPLIANCE_FIELD = "certification_compliant.certification_compliant_2";
 const cfm50Limit = parsePhiusCfm50Limit(data.project?.narrative?.certification?.phius_cfm50_limit);
+const targetLimitVariantId = recommendedVariant(data.variantOrder)?.id;
 
 function valueFor(metric: SummaryMetric, variantId: string): string {
   // PHPP's compliance cell checks PHI criteria, so Phius performance-path reports evaluate the Phius criteria instead.
   if (display.standard === "phius" && metric.fieldId === COMPLIANCE_FIELD) {
     if (isPhiusPrescriptive(data.project)) return MISSING_VALUE;
-    return phiusComplianceLabel(phiusCompliance(data, variantId, cfm50Limit));
+    return phiusComplianceLabel(phiusCompliance(data, variantId, cfm50Limit, targetLimitVariantId ?? variantId));
   }
   if (metric.source === "variants") {
     const row = data.variants.find(

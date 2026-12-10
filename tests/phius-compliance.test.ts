@@ -96,6 +96,24 @@ describe("phiusCompliance", () => {
       ).toEqual(["airtightness"]);
     }
   });
+
+  it("evaluates a variant against a separate target limitVariantId when provided", () => {
+    const phiLeb = variant("phi_leb", { ...BUILDING, heat_demand: 25000 }, 35912, 0.0599);
+    // Suppose the non-recommended variant's own column had a looser 30000 limit,
+    // while the recommended Phius variant carries the 19163 Phius limit.
+    phiLeb.certification[1].value = 30000;
+    const phiusTarget = variant("phius_core", BUILDING, 35912, 0.0599);
+    const combined = {
+      certification: [...phiLeb.certification, ...phiusTarget.certification],
+      energy: [...phiLeb.energy, ...phiusTarget.energy],
+      variants: [...phiLeb.variants, ...phiusTarget.variants],
+    };
+    expect(phiusCompliance(combined, "phi_leb").level).toBe("core");
+    expect(phiusCompliance(combined, "phi_leb", 0.06, "phius_core")).toEqual({
+      level: "none",
+      failures: ["heating demand"],
+    });
+  });
 });
 
 describe("parsePhiusCfm50Limit", () => {
