@@ -1,5 +1,3 @@
-import type { ProjectConfig } from "./project";
-
 /**
  * Which certification standard the report's display conventions follow.
  *
@@ -11,13 +9,21 @@ import type { ProjectConfig } from "./project";
  */
 export type ReportStandard = "phi" | "phius";
 
-type StandardInputs = Pick<ProjectConfig, "certification_pathways" | "target_standard">;
+export interface StandardInputs {
+  certification_pathways?: { recommended?: string | null } | null;
+  target_standard?: string | null;
+}
 
 export function reportStandard(project: StandardInputs | null | undefined): ReportStandard {
   const recommended = project?.certification_pathways?.recommended ?? "";
   if (recommended.startsWith("phius-")) return "phius";
   if (recommended) return "phi";
   return /phius/i.test(project?.target_standard ?? "") ? "phius" : "phi";
+}
+
+export function isPhiusPrescriptive(project: StandardInputs | null | undefined): boolean {
+  const recommended = project?.certification_pathways?.recommended ?? "";
+  return /^phius-.*-prescriptive\b/.test(recommended);
 }
 
 /** 1 kWh/m² = 0.316998 kBtu/ft² (3.412142 kBtu/kWh ÷ 10.76391 ft²/m²). */
@@ -75,11 +81,7 @@ export function standardDisplay(project: StandardInputs | null | undefined): Sta
 /** Relabels a scraped PHPP row label for the report's standard (e.g. "TFA" → "iCFA"). */
 export function standardLabel(label: string, display: StandardDisplay): string {
   if (display.standard !== "phius") return label;
-  return label.replace(/\bTFA\b/g, display.floorAreaLabel);
-}
-
-/** Display conventions for any report data object that may carry the project config. */
-export function displayForReport(data: object): StandardDisplay {
-  const project = (data as { project?: StandardInputs | null }).project;
-  return standardDisplay(project);
+  return label
+    .replace(/\bTFA\b/g, display.floorAreaLabel)
+    .replace(/\bTreated Floor Area\b/gi, display.floorAreaLabel);
 }

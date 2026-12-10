@@ -1,8 +1,8 @@
 ---
 import DataState from "./DataState.astro";
-import { cellNumber, cellText, formatCell, formatValue } from "../data/rows";
-import { displayForReport } from "../data/standard";
-import { phiusCompliance, phiusComplianceLabel } from "../data/phius-compliance";
+import { MISSING_VALUE, cellNumber, cellText, formatCell, formatValue } from "../data/rows";
+import { isPhiusPrescriptive, standardDisplay } from "../data/standard";
+import { parsePhiusCfm50Limit, phiusCompliance, phiusComplianceLabel } from "../data/phius-compliance";
 
 import type { TemplateReportData } from "../data/report";
 
@@ -25,8 +25,8 @@ interface SummaryMetric {
 }
 
 const { data, caption = "Key Results By Variant" } = Astro.props;
-const display = displayForReport(data);
-const allMetrics: SummaryMetric[] = [
+const display = standardDisplay(data.project);
+const metrics: SummaryMetric[] = [
   {
     label: "Certification Compliant?",
     units: "",
@@ -92,17 +92,14 @@ const allMetrics: SummaryMetric[] = [
     fieldId: "peak_loads.peak_latent_cooling_load",
   },
 ];
-const metrics = allMetrics;
 const COMPLIANCE_FIELD = "certification_compliant.certification_compliant_2";
-const cfm50LimitText = data.project?.narrative?.certification?.phius_cfm50_limit;
-const cfm50Limit = cfm50LimitText ? Number(cfm50LimitText) : null;
+const cfm50Limit = parsePhiusCfm50Limit(data.project?.narrative?.certification?.phius_cfm50_limit);
 
 function valueFor(metric: SummaryMetric, variantId: string): string {
-  // PHPP's compliance cell checks PHI criteria, so Phius reports evaluate the Phius criteria instead.
+  // PHPP's compliance cell checks PHI criteria, so Phius performance-path reports evaluate the Phius criteria instead.
   if (display.standard === "phius" && metric.fieldId === COMPLIANCE_FIELD) {
-    return phiusComplianceLabel(
-      phiusCompliance(data, variantId, cfm50Limit !== null && Number.isFinite(cfm50Limit) ? cfm50Limit : null),
-    );
+    if (isPhiusPrescriptive(data.project)) return MISSING_VALUE;
+    return phiusComplianceLabel(phiusCompliance(data, variantId, cfm50Limit));
   }
   if (metric.source === "variants") {
     const row = data.variants.find(

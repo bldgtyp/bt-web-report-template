@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { CsvRow } from "../src/data/csv";
-import { phiusCompliance, phiusComplianceLabel } from "../src/data/phius-compliance";
+import { parsePhiusCfm50Limit, phiusCompliance, phiusComplianceLabel } from "../src/data/phius-compliance";
 
 // Values from 2625 2500 Linden (Phius ZERO 2024), in the scraped units.
 const LIMITS = { heat_demand: 19163, total_cooling_demand: 13537, peak_heat_load: 16526, peak_cooling_load: 6153 };
@@ -55,7 +55,63 @@ describe("phiusCompliance", () => {
     expect(result.failures).toEqual(["heating demand", "peak heating load", "source energy", "airtightness"]);
   });
 
-  it("treats missing data as non-compliant", () => {
-    expect(phiusCompliance({ certification: [], energy: [], variants: [] }, "x").level).toBe("none");
+  it("treats missing variant data as unknown rather than non-compliant", () => {
+    const result = phiusCompliance({ certification: [], energy: [], variants: [] }, "x");
+    expect(result.level).toBe("unknown");
+    expect(phiusComplianceLabel(result)).toBe("—");
+  });
+
+  it("fails when results are present but a required limit is missing", () => {
+    const v = variant("no_source_limit", BUILDING, 35912, 0.0599862);
+    const energyWithoutLimit = v.energy.filter((row) => row.end_use !== "limit");
+    const result = phiusCompliance({ ...v, energy: energyWithoutLimit }, "no_source_limit");
+    expect(result).toEqual({ level: "none", failures: ["source energy"] });
+    expect(phiusComplianceLabel(result)).toBe("No");
+  });
+
+  it("supports a zero source-energy limit for Phius ZERO-only models", () => {
+    const passing = variant("zero_limit_pass", BUILDING, -4176, 0.0599862);
+    passing.energy[1].value = 0;
+    expect(phiusCompliance(passing, "zero_limit_pass")).toEqual({ level: "zero", failures: [] });
+    expect(phiusComplianceLabel(phiusCompliance(passing, "zero_limit_pass"))).toBe("Yes – Phius ZERO");
+
+    const failing = variant("zero_limit_fail", BUILDING, 1500, 0.0599862);
+    failing.energy[1].value = 0;
+    expect(phiusCompliance(failing, "zero_limit_fail")).toEqual({ level: "none", failures: ["source energy"] });
+    expect(phiusComplianceLabel(phiusCompliance(failing, "zero_limit_fail"))).toBe("No");
+  });
+
+  it("uses custom cfm50Limit when positive and falls back to 0.06 when invalid", () => {
+    expect(phiusCompliance(variant("noncomb_pass", BUILDING, 35912, 0.075), "noncomb_pass", 0.08).level).toBe("core");
+    expect(phiusCompliance(variant("noncomb_fail", BUILDING, 35912, 0.085), "noncomb_fail", 0.08).failures).toEqual([
+      "airtightness",
+    ]);
+
+    for (const invalidLimit of [0, -0.06, Number.NaN]) {
+      expect(phiusCompliance(variant("fallback_pass", BUILDING, 35912, 0.0599), "fallback_pass", invalidLimit).level).toBe(
+        "core",
+      );
+      expect(
+        phiusCompliance(variant("fallback_fail", BUILDING, 35912, 0.07), "fallback_fail", invalidLimit).failures,
+      ).toEqual(["airtightness"]);
+    }
+  });
+});
+
+describe("parsePhiusCfm50Limit", () => {
+  it("parses numeric, <= prefixed, and unit-suffixed limits", () => {
+    expect(parsePhiusCfm50Limit("0.06")).toBe(0.06);
+    expect(parsePhiusCfm50Limit("0.08 cfm50/sf")).toBe(0.08);
+    expect(parsePhiusCfm50Limit("≤ 0.08")).toBe(0.08);
+    expect(parsePhiusCfm50Limit("<= 0.08 cfm50/sf envelope")).toBe(0.08);
+  });
+
+  it("returns null for blank, non-positive, or non-numeric strings", () => {
+    expect(parsePhiusCfm50Limit("   ")).toBeNull();
+    expect(parsePhiusCfm50Limit("0")).toBeNull();
+    expect(parsePhiusCfm50Limit("-0.06")).toBeNull();
+    expect(parsePhiusCfm50Limit(null)).toBeNull();
+    expect(parsePhiusCfm50Limit(undefined)).toBeNull();
+    expect(parsePhiusCfm50Limit("Set per project")).toBeNull();
   });
 });

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   KWH_PER_M2_TO_KBTU_PER_FT2,
-  displayForReport,
+  isPhiusPrescriptive,
   reportStandard,
   standardDisplay,
   standardLabel,
@@ -39,19 +39,25 @@ describe("standardDisplay", () => {
     // 34.385 kWh/m² is the 10.9 kBtu/ft² Phius heating limit.
     expect(34.385 * display.specificDemandFactor).toBeCloseTo(10.9, 2);
   });
+});
 
-  it("reads the project config from report data", () => {
-    expect(displayForReport({ project: { target_standard: "Phius" } }).standard).toBe("phius");
-    expect(displayForReport({}).standard).toBe("phi");
+describe("isPhiusPrescriptive", () => {
+  it("identifies Phius prescriptive pathways only", () => {
+    expect(isPhiusPrescriptive({ certification_pathways: { recommended: "phius-core-prescriptive-2024" } })).toBe(true);
+    expect(isPhiusPrescriptive({ certification_pathways: { recommended: "phius-core-2024" } })).toBe(false);
+    expect(isPhiusPrescriptive({ certification_pathways: { recommended: "phi-classic" } })).toBe(false);
+    expect(isPhiusPrescriptive(undefined)).toBe(false);
   });
 });
 
 describe("standardLabel", () => {
-  it("relabels TFA only for Phius reports", () => {
+  it("relabels TFA and Treated Floor Area only for Phius reports", () => {
     const phius = standardDisplay({ target_standard: "Phius" });
     const phi = standardDisplay({ target_standard: "PHI" });
     expect(standardLabel("Envelope Area To TFA", phius)).toBe("Envelope Area To iCFA");
+    expect(standardLabel("Treated Floor Area", phius)).toBe("iCFA");
     expect(standardLabel("TFA", phi)).toBe("TFA");
+    expect(standardLabel("Treated Floor Area", phi)).toBe("Treated Floor Area");
   });
 });
 

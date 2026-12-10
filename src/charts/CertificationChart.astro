@@ -1,13 +1,14 @@
 ---
 import DataState from "../components/DataState.astro";
+import type { ProjectConfig } from "../data/project";
 import type { ReportData } from "../data/report-loader";
 import { cellNumber, cellText, formatValue } from "../data/rows";
 import { axisGridBackground, linearAxis } from "./chart-axis";
 import { certificationTarget } from "./certification-target";
-import { displayForReport } from "../data/standard";
+import { standardDisplay } from "../data/standard";
 
 interface Props {
-  data: ReportData;
+  data: ReportData & { project?: ProjectConfig };
   subtitle?: string;
   title?: string;
   variantId?: string;
@@ -16,7 +17,7 @@ interface Props {
 const { data, subtitle: subtitleProp, title = "Certification results vs limits", variantId } = Astro.props;
 const variants = variantId ? data.variantOrder.filter((variant) => variant.id === variantId) : data.variantOrder;
 const target = certificationTarget(data, variantId);
-const display = displayForReport(data);
+const display = standardDisplay(data.project);
 
 const thresholdMetrics = [
   {
